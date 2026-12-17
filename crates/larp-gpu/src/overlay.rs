@@ -1,7 +1,7 @@
 //! Panels of text the layer draws over the frame it presents: the settings
 //! menu (`larp_hle::settings`) in the middle, the performance panel
-//! ([`perf`]) in the top left corner, the rumble meter ([`rumble`]) in the
-//! bottom right corner, the pipelines' progress (`crate::pipeline`) in the
+//! ([`perf`]) in the top left corner, the rumble meter ([`rumble`]) on the
+//! right side, the pipelines' progress (`crate::pipeline`) in the
 //! middle of the top, and the performance advisor's alert or limiter bar
 //! ([`advisor`]) under it, each shown and hidden on its own.
 //! Drawn on the host side, at the output size, after the title's frame is
@@ -22,7 +22,7 @@ pub mod perf;
 pub mod rumble;
 
 use std::sync::{Mutex, OnceLock};
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering};
 
 /// The colour of a span of text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,7 +99,7 @@ pub struct Panel {
 /// ([`show_in_corner`]), the middle of its top ([`show_at_top`]), under
 /// that, the advisor's ([`show_alert`]): never over the F9 panel, made
 /// smaller to fit, and not drawn while the settings menu shows; and the
-/// bottom right corner, the rumble meter's ([`show_rumble`]).
+/// middle of the right side, the rumble meter's ([`show_rumble`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Place {
     Middle = 0,
@@ -108,7 +108,7 @@ enum Place {
     /// In the middle of the top too, below the panel at [`Place::Top`]
     /// while that one shows (the startup progress bar is never covered).
     Alert = 3,
-    /// In the bottom right corner: the controller rumble meter.
+    /// On the right side, halfway down: the controller rumble meter.
     Rumble = 4,
 }
 
@@ -206,7 +206,7 @@ pub(crate) fn hide_alert() {
     take_away(Place::Alert);
 }
 
-/// Shows `panel` in the bottom right corner from the next present on, in
+/// Shows `panel` at the right side's middle from the next present on, in
 /// place of the one shown there.
 pub(crate) fn show_rumble(panel: Panel) {
     put(Place::Rumble, panel);
@@ -215,6 +215,34 @@ pub(crate) fn show_rumble(panel: Panel) {
 /// Shows no rumble panel from the next present on.
 pub(crate) fn hide_rumble() {
     take_away(Place::Rumble);
+}
+
+/// The most either offset moves the rumble meter, as a percentage of the
+/// output's width or height.
+pub const RUMBLE_OFFSET_MAX: i32 = 100;
+
+/// Horizontal and vertical offset of the rumble meter, as percentages of the
+/// output's width and height: positive x right, positive y up.
+static RUMBLE_OFFSET: [AtomicI32; 2] = [AtomicI32::new(0), AtomicI32::new(0)];
+
+/// Moves the rumble meter horizontally by `value` percent of the output's
+/// width, positive right.
+pub fn ask_rumble_x(value: i32) {
+    RUMBLE_OFFSET[0].store(value.clamp(-RUMBLE_OFFSET_MAX, RUMBLE_OFFSET_MAX), Ordering::Relaxed);
+}
+
+/// Moves the rumble meter vertically by `value` percent of the output's
+/// height, positive up.
+pub fn ask_rumble_y(value: i32) {
+    RUMBLE_OFFSET[1].store(value.clamp(-RUMBLE_OFFSET_MAX, RUMBLE_OFFSET_MAX), Ordering::Relaxed);
+}
+
+/// The rumble meter's (x, y) offset: positive x right, positive y up.
+pub fn rumble_offset() -> (i32, i32) {
+    (
+        RUMBLE_OFFSET[0].load(Ordering::Relaxed),
+        RUMBLE_OFFSET[1].load(Ordering::Relaxed),
+    )
 }
 
 /// Whether the settings menu shows (its panel in the middle).
@@ -1049,6 +1077,28 @@ mod copy {
         Some((((width - w) / 2).clamp(left, right - w), y))
     }
 
+    /// Where the rumble meter goes: the middle of the right side, moved by
+    /// `offset` (percent of the output's width and height, positive x right
+    /// and positive y up), kept whole inside the output.
+    fn rumble_at(
+        width: u32,
+        height: u32,
+        panel_w: u32,
+        panel_h: u32,
+        inset: u32,
+        offset: (i32, i32),
+    ) -> (u32, u32) {
+        let shifted = |percent: i32, extent: u32| -> i64 {
+            let n = i64::from(percent) * i64::from(extent);
+            (n + if n >= 0 { 50 } else { -50 }) / 100
+        };
+        let x = (i64::from(width.saturating_sub(panel_w + inset)) + shifted(offset.0, width))
+            .clamp(0, i64::from(width.saturating_sub(panel_w)));
+        let y = (i64::from(height.saturating_sub(panel_h)) / 2 - shifted(offset.1, height))
+            .clamp(0, i64::from(height.saturating_sub(panel_h)));
+        (x as u32, y as u32)
+    }
+
     /// The first of [`SPOTS`] where the advisor's panel fits, and its place.
     fn alert_at(width: u32, height: u32, room: Room, w: u32, h: u32, pad: u32) -> Option<(Spot, u32, u32)> {
         SPOTS.into_iter().find_map(|spot| place_alert(width, height, room, spot, w, h, pad).map(|(x, y)| (spot, x, y)))
@@ -1225,9 +1275,15 @@ mod copy {
             Place::Corner => (inset, corner_y(width, height, f.Width, f.Height, inset, room.reserve_alert)),
             Place::Top => ((width - f.Width) / 2, inset),
             Place::Alert => alert_at(width, height, room, f.Width, f.Height, inset).map(|(_, x, y)| (x, y))?,
-            Place::Rumble => (
-                width.saturating_sub(f.Width + inset),
-                height.saturating_sub(f.Height + inset),
+            // `inset` is CORNER_INSET after the panel's scaling, so the right
+            // margin matches the corner panel; the offsets are screen shares.
+            Place::Rumble => rumble_at(
+                width,
+                height,
+                f.Width,
+                f.Height,
+                inset,
+                super::rumble_offset(),
             ),
         };
         let from = D3D12_TEXTURE_COPY_LOCATION {
@@ -1281,6 +1337,21 @@ mod copy {
                 assert_eq!(alert, original[3]);
                 assert_eq!(rumble, original[4]);
             }
+        }
+
+        #[test]
+        fn rumble_meter_starts_at_the_right_middle_and_offsets_are_screen_percentages() {
+            // 2560x1440, a 400x180 panel and a 12 px inset (0.75 scale).
+            let at = |offset| rumble_at(2560, 1440, 400, 180, 12, offset);
+            assert_eq!(at((0, 0)), (2560 - 400 - 12, (1440 - 180) / 2));
+            assert_eq!(at((-5, 5)), (2148 - 128, 630 - 72), "5% of the width and height");
+            assert_eq!(at((5, 0)), (2160, 630), "positive x stops at the right edge");
+            assert_eq!(at((-10, -10)), (2148 - 256, 630 + 144));
+            assert_eq!(at((-100, 0)), (0, 630), "-100% of the width reaches the left edge");
+            assert_eq!(at((-50, -50)), (868, 1260), "negative y stops at the bottom edge");
+            assert_eq!(at((50, 50)), (2160, 0), "positive y stops at the top edge");
+            assert_eq!(at((0, 50)), (2148, 0));
+            assert_eq!(at((0, -50)), (2148, 1260));
         }
 
         #[test]

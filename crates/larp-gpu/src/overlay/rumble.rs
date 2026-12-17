@@ -1,4 +1,4 @@
-//! The controller rumble meter, in the output's bottom right corner
+//! The controller rumble meter, on the output's right side, halfway down
 //! ([`super::show_rumble`]): the title's low (left / large) and high
 //! (right / small) motor requests as two meters with live percentages, a
 //! recent-peak tick and a short history graph.
@@ -6,9 +6,12 @@
 //! Fed directly from `larp_hle::modules::gameinput::set_rumble`, before the
 //! host filters or routes the request, so it shows requests even with no
 //! controller connected or when a pad is driven directly over HID. Controlled
-//! from the launcher or `LARP_RUMBLE_METER=off|on|auto`: On keeps it visible,
-//! Auto shows it while the title is rumbling (with an `auto` status hint in
-//! the title row), and Off hides it.
+//! from the launcher or `LARP_RUMBLE_METER=off|on|auto` and by the F10
+//! `rumble_meter` setting: On keeps it visible, Auto shows it while the title
+//! is rumbling (with an `auto` status hint in the title row), and Off hides
+//! it. Its place is shifted by the F10 `rumble_meter_x` and `rumble_meter_y`
+//! settings as percentages of the screen (`overlay::ask_rumble_x` /
+//! `ask_rumble_y`).
 
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -37,10 +40,22 @@ static LEVELS: AtomicU64 = AtomicU64::new(0);
 /// Meter mode: Off (hidden), On (always visible), Auto (visible while the
 /// title is rumbling, plus a short status hold after switching to Auto).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Mode {
+pub enum Mode {
     Off = 0,
     On = 1,
     Auto = 2,
+}
+
+impl Mode {
+    /// The mode for the `rumble_meter` setting's value (`larp_game` settings:
+    /// off 0, on 1, auto 2).
+    pub fn from_setting(value: f64) -> Mode {
+        match value {
+            0.0 => Mode::Off,
+            1.0 => Mode::On,
+            _ => Mode::Auto,
+        }
+    }
 }
 
 /// The current mode, or 3 when unread (load the start mode from the environment).
@@ -84,7 +99,15 @@ fn start_mode() -> Mode {
     *START.get_or_init(|| parse_mode(&std::env::var("LARP_RUMBLE_METER").unwrap_or_default()))
 }
 
-fn mode() -> Mode {
+/// Sets `rumble_meter`: a choice takes effect on the next frame, and `None`
+/// (the setting's default) follows `LARP_RUMBLE_METER` again, the launcher's
+/// value at the start.
+pub fn set_mode(mode: Option<Mode>) {
+    MODE.store(mode.map_or(UNREAD, |m| m as u8), Ordering::Release);
+}
+
+/// `rumble_meter` as it stands (the launch variable until chosen).
+pub fn mode() -> Mode {
     match MODE.load(Ordering::Acquire) {
         0 => Mode::Off,
         1 => Mode::On,

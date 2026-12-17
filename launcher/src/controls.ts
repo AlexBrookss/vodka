@@ -496,6 +496,9 @@ export const graphicsTabFields: string[] = [
   'panel_scale',
   'perf_alerts',
   'rumbleMeter',
+  'rumble_meter',
+  'rumble_meter_x',
+  'rumble_meter_y',
   'hidePipelineBanner',
 ]
 
