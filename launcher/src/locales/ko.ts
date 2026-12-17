@@ -1632,5 +1632,7 @@ export default {
   "You're up to date": "최신 버전입니다",
   "Your settings, saves and shader cache are kept.": "설정, 저장 데이터, 셰이더 캐시는 유지됩니다.",
   "{0} {1} + {0} FG 2×": "{0} {1} + {0} 2× 프레임 생성",
-  "{0} · {1} video memory": "{0} · 비디오 메모리 {1}"
+  "{0} · {1} video memory": "{0} · 비디오 메모리 {1}",
+  "Rumble Meter (Experimental)": "컨트롤러 진동 미터 (실험적)",
+  "Shows the title's rumble requests as LOW/HIGH bars with percentages and history, even with no controller connected. Auto shows it only while rumbling.": "컨트롤러가 연결되어 있지 않아도 게임의 진동 요청을 LOW/HIGH 막대로 표시하며 백분율과 기록을 함께 보여줍니다. 자동 모드에서는 진동 중에만 표시됩니다."
 } satisfies Record<string, string>

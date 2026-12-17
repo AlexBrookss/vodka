@@ -1421,5 +1421,7 @@ export default {
   "You're up to date": "لديك أحدث إصدار",
   "Your settings, saves and shader cache are kept.": "سيُحتفظ بإعداداتك وملفات الحفظ وذاكرة التخزين المؤقت للمظللات.",
   "{0} {1} + {0} FG 2×": "{0} {1} + توليد الإطارات بتقنية {0} 2×",
-  "{0} · {1} video memory": "{0} · ذاكرة الفيديو: {1}"
+  "{0} · {1} video memory": "{0} · ذاكرة الفيديو: {1}",
+  "Rumble Meter (Experimental)": "مقياس اهتزاز وحدة التحكم (تجريبي)",
+  "Shows the title's rumble requests as LOW/HIGH bars with percentages and history, even with no controller connected. Auto shows it only while rumbling.": "يعرض طلبات اهتزاز اللعبة على شكل شريطين LOW/HIGH مع النسب والمخطط الزمني، حتى بدون توصيل وحدة تحكم. يعرضه الوضع التلقائي أثناء الاهتزاز فقط."
 } satisfies Record<string, string>

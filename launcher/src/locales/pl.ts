@@ -1421,5 +1421,7 @@ export default {
   "You're up to date": "Masz najnowszą wersję",
   "Your settings, saves and shader cache are kept.": "Ustawienia, zapisy gry i pamięć podręczna shaderów zostaną zachowane.",
   "{0} {1} + {0} FG 2×": "{0} {1} + generowanie klatek {0} 2×",
-  "{0} · {1} video memory": "{0} · pamięć wideo: {1}"
+  "{0} · {1} video memory": "{0} · pamięć wideo: {1}",
+  "Rumble Meter (Experimental)": "Miernik wibracji kontrolera (eksperymentalny)",
+  "Shows the title's rumble requests as LOW/HIGH bars with percentages and history, even with no controller connected. Auto shows it only while rumbling.": "Pokazuje żądania wibracji gry jako słupki LOW/HIGH z procentami i historią, nawet bez podłączonego kontrolera. Tryb Automatycznie pokazuje go tylko podczas wibracji."
 } satisfies Record<string, string>

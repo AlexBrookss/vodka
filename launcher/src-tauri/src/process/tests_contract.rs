@@ -67,6 +67,7 @@ fn play() -> Env {
         ("LARP_MNK_BINDINGS", "@/game $ 雪/bindings.ini"),
         ("LARP_OVERLAY_THEME", "ember"),
         ("LARP_PERF_OVERLAY", "0"),
+        ("LARP_RUMBLE_METER", "off"),
     ]);
     env
 }
@@ -147,6 +148,7 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         lazy_pipelines: true,
         prepare_mode: "balanced".into(),
         perf_overlay: true,
+        rumble_meter: "auto".into(),
         hide_pipeline_banner: true,
         game_language: "pt-BR".into(),
         ultrawide: true,
@@ -234,6 +236,7 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         ("LARP_OWNED", "9PN4LLBR8RCH,9PLVSSH8849X"),
         ("LARP_PERF_OVERLAY", "1"),
         ("LARP_RAIN_FIX", "1"),
+        ("LARP_RUMBLE_METER", "auto"),
         ("LARP_SUBRENDER_WORKERS", "5"),
         ("LARP_VSYNC", "1"),
         ("LARP_WEATHER_FIX", "1"),

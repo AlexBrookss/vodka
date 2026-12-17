@@ -1656,5 +1656,7 @@ export default {
   "You're up to date": "已是最新版本",
   "Your settings, saves and shader cache are kept.": "設定、存檔和著色器快取都會保留。",
   "{0} {1} + {0} FG 2×": "{0} {1}模式 + {0} 2× 影格生成",
-  "{0} · {1} video memory": "{0} · {1} 顯示記憶體"
+  "{0} · {1} video memory": "{0} · {1} 顯示記憶體",
+  "Rumble Meter (Experimental)": "手把震動條（實驗性）",
+  "Shows the title's rumble requests as LOW/HIGH bars with percentages and history, even with no controller connected. Auto shows it only while rumbling.": "即使未連接手把，也會將遊戲的震動請求顯示為 LOW/HIGH 長條，並附上百分比與歷史曲線。自動模式僅在震動時顯示。"
 } satisfies Record<string, string>

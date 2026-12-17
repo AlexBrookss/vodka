@@ -1658,5 +1658,7 @@ export default {
   "You're up to date": "Vous avez la dernière version",
   "Your settings, saves and shader cache are kept.": "Vos paramètres, vos sauvegardes et le cache de shaders seront conservés.",
   "{0} {1} + {0} FG 2×": "{0} {1} + génération d’images {0} 2×",
-  "{0} · {1} video memory": "{0} · {1} de mémoire vidéo"
+  "{0} · {1} video memory": "{0} · {1} de mémoire vidéo",
+  "Rumble Meter (Experimental)": "Indicateur de vibration de la manette (expérimental)",
+  "Shows the title's rumble requests as LOW/HIGH bars with percentages and history, even with no controller connected. Auto shows it only while rumbling.": "Affiche les demandes de vibration du jeu sous forme de barres LOW/HIGH avec pourcentages et historique, même sans manette connectée. Le mode Auto ne l’affiche que pendant les vibrations."
 } satisfies Record<string, string>

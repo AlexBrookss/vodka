@@ -1,9 +1,9 @@
 //! Panels of text the layer draws over the frame it presents: the settings
 //! menu (`larp_hle::settings`) in the middle, the performance panel
-//! ([`perf`]) in the top left corner, the pipelines' progress
-//! (`crate::pipeline`) in the middle of the top, and the performance
-//! advisor's alert or limiter bar ([`advisor`]) under it, each shown and
-//! hidden on its own.
+//! ([`perf`]) in the top left corner, the rumble meter ([`rumble`]) in the
+//! bottom right corner, the pipelines' progress (`crate::pipeline`) in the
+//! middle of the top, and the performance advisor's alert or limiter bar
+//! ([`advisor`]) under it, each shown and hidden on its own.
 //! Drawn on the host side, at the output size, after the title's frame is
 //! copied into the swap chain's buffer.
 //!
@@ -19,6 +19,7 @@
 pub mod advisor;
 mod font;
 pub mod perf;
+pub mod rumble;
 
 use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -95,9 +96,10 @@ pub struct Panel {
 
 /// A place a panel is drawn at, each with a panel of its own: the middle
 /// of the output (the menu's, [`show`]), its top left corner
-/// ([`show_in_corner`]), the middle of its top ([`show_at_top`]) and,
-/// under that, the advisor's ([`show_alert`]): never over the F9 panel,
-/// made smaller to fit, and not drawn while the settings menu shows.
+/// ([`show_in_corner`]), the middle of its top ([`show_at_top`]), under
+/// that, the advisor's ([`show_alert`]): never over the F9 panel, made
+/// smaller to fit, and not drawn while the settings menu shows; and the
+/// bottom right corner, the rumble meter's ([`show_rumble`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Place {
     Middle = 0,
@@ -106,9 +108,11 @@ enum Place {
     /// In the middle of the top too, below the panel at [`Place::Top`]
     /// while that one shows (the startup progress bar is never covered).
     Alert = 3,
+    /// In the bottom right corner: the controller rumble meter.
+    Rumble = 4,
 }
 
-const PLACES: [Place; 4] = [Place::Middle, Place::Corner, Place::Top, Place::Alert];
+const PLACES: [Place; 5] = [Place::Middle, Place::Corner, Place::Top, Place::Alert, Place::Rumble];
 
 /// A place's panel: whether it shows, and the panel with its number (one
 /// more at each show, over all places).
@@ -117,7 +121,7 @@ struct Slot {
     panel: Mutex<Option<(u64, Panel)>>,
 }
 
-static SLOTS: [Slot; 4] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; 4];
+static SLOTS: [Slot; PLACES.len()] = [const { Slot { shown: AtomicBool::new(false), panel: Mutex::new(None) } }; PLACES.len()];
 /// Whether any panel shows: the one thing the present reads while none does.
 static SHOWN: AtomicBool = AtomicBool::new(false);
 /// Held while a place's flag and [`SHOWN`] change together, so that one
@@ -200,6 +204,17 @@ pub(crate) fn show_alert(panel: Panel) {
 /// Shows no advisor panel from the next present on.
 pub(crate) fn hide_alert() {
     take_away(Place::Alert);
+}
+
+/// Shows `panel` in the bottom right corner from the next present on, in
+/// place of the one shown there.
+pub(crate) fn show_rumble(panel: Panel) {
+    put(Place::Rumble, panel);
+}
+
+/// Shows no rumble panel from the next present on.
+pub(crate) fn hide_rumble() {
+    take_away(Place::Rumble);
 }
 
 /// Whether the settings menu shows (its panel in the middle).
@@ -915,7 +930,7 @@ mod copy {
         ((dpi as f32 / 96.0 * AT_96_DPI * stretch * asked * steps).round() / steps).clamp(0.5, 4.0)
     }
 
-    static DRAWN: [Mutex<Option<Drawn>>; 4] = [const { Mutex::new(None) }; 4];
+    static DRAWN: [Mutex<Option<Drawn>>; PLACES.len()] = [const { Mutex::new(None) }; PLACES.len()];
 
     fn texel(format: DXGI_FORMAT) -> Option<Texel> {
         Some(match format {
@@ -1088,7 +1103,8 @@ mod copy {
         let texel = texel(format)?;
         let shown = |place: Place| SLOTS[place as usize].shown.load(std::sync::atomic::Ordering::Acquire);
         // The settings menu has the advisor's `Limiter:` row itself: no
-        // alert or bar over the game while it shows.
+        // alert or bar over the game while it shows. The rumble panel steps
+        // aside for the menu too, so it never draws over it.
         let menu = shown(Place::Middle);
         let mut room = Room { reserve_alert: !menu && shown(Place::Alert), ..Room::default() };
         let mut buffers = Vec::new();
@@ -1099,6 +1115,7 @@ mod copy {
             let visible = match place {
                 Place::Middle => menu,
                 Place::Alert => room.reserve_alert,
+                Place::Rumble => shown(place) && !menu,
                 _ => shown(place),
             };
             if !visible {
@@ -1111,7 +1128,7 @@ mod copy {
             match place {
                 Place::Corner => (room.corner_right, room.corner_bottom) = (x + w, y + h),
                 Place::Top => room.top_bottom = y + h,
-                Place::Middle | Place::Alert => {}
+                Place::Middle | Place::Alert | Place::Rumble => {}
             }
             buffers.push(buffer);
         }
@@ -1170,7 +1187,7 @@ mod copy {
                 let s = scale(&d.source, output.width, output.height);
                 (s > 0).then(|| Look::menu(s))
             }
-            Place::Corner | Place::Top => corner_look(&d.source, output),
+            Place::Corner | Place::Top | Place::Rumble => corner_look(&d.source, output),
             Place::Alert => {
                 let (dpi, client_height) = crate::host::shown_dpi().unwrap_or((96, output.height));
                 fit_alert(&d.source, output, room, dpi, client_height)
@@ -1208,6 +1225,10 @@ mod copy {
             Place::Corner => (inset, corner_y(width, height, f.Width, f.Height, inset, room.reserve_alert)),
             Place::Top => ((width - f.Width) / 2, inset),
             Place::Alert => alert_at(width, height, room, f.Width, f.Height, inset).map(|(_, x, y)| (x, y))?,
+            Place::Rumble => (
+                width.saturating_sub(f.Width + inset),
+                height.saturating_sub(f.Height + inset),
+            ),
         };
         let from = D3D12_TEXTURE_COPY_LOCATION {
             // SAFETY: a borrowed pointer the location never releases.
@@ -1252,12 +1273,13 @@ mod copy {
             assert_eq!(panel_scale(), 100);
             for (asked, kept) in [(50, 75), (75, 75), (125, 125), (200, 200), (900, 200), (100, 100)] {
                 ask_panel_scale(asked);
-                let [menu, corner, banner, alert] = PLACES.map(output);
+                let [menu, corner, banner, alert, rumble] = PLACES.map(output);
                 assert_eq!(corner.panel_percent, Some(kept));
                 assert_eq!(corner == original[1], kept == 100);
                 assert_eq!(menu, original[0]);
                 assert_eq!(banner, original[2]);
                 assert_eq!(alert, original[3]);
+                assert_eq!(rumble, original[4]);
             }
         }
 
